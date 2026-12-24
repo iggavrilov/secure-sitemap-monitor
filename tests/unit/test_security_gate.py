@@ -51,7 +51,7 @@ def test_osv_audit_accepts_local_package_as_audited_component() -> None:
         "dependencies": [
             {"name": "urllib3", "version": "2.8.1", "vulns": []},
             {"name": "pytest", "version": "9.2.0", "vulns": []},
-            {"name": "secure-sitemap-monitor", "version": "0.1.0.dev0", "vulns": []},
+            {"name": "secure-sitemap-monitor", "version": "1.0.0", "vulns": []},
         ]
     }
     assert evaluate_audit(data, LOCKED, service="osv")["local_package_audited"]
@@ -111,7 +111,7 @@ def test_audit_scanner_failure_without_vulnerability_is_not_success() -> None:
         "dependencies": [
             {"name": "urllib3", "version": "2.8.1", "vulns": []},
             {"name": "pytest", "version": "9.2.0", "vulns": []},
-            {"name": "secure-sitemap-monitor", "version": "0.1.0.dev0", "vulns": []},
+            {"name": "secure-sitemap-monitor", "version": "1.0.0", "vulns": []},
         ]
     }
     with pytest.raises(SecurityGateError, match="process failed"):
@@ -218,7 +218,7 @@ def test_sbom_requires_application_and_every_exact_lock_component() -> None:
             "component": {
                 "type": "application",
                 "name": "secure-sitemap-monitor",
-                "version": "0.1.0.dev0",
+                "version": "1.0.0",
             }
         },
         "components": [
@@ -265,7 +265,7 @@ def test_security_summary_uses_actual_reports_and_step_outcomes(tmp_path: Path) 
             "dependencies": [
                 {"name": "urllib3", "version": "2.8.1", "vulns": []},
                 {"name": "pytest", "version": "9.2.0", "vulns": []},
-                {"name": "secure-sitemap-monitor", "version": "0.1.0.dev0", "vulns": []},
+                {"name": "secure-sitemap-monitor", "version": "1.0.0", "vulns": []},
             ]
         },
         "bandit": {"results": []},
@@ -275,7 +275,7 @@ def test_security_summary_uses_actual_reports_and_step_outcomes(tmp_path: Path) 
             "metadata": {
                 "component": {
                     "name": "secure-sitemap-monitor",
-                    "version": "0.1.0.dev0",
+                    "version": "1.0.0",
                 }
             },
             "components": [

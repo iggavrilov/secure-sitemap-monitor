@@ -1,5 +1,7 @@
 # Security policy
 
-The local security workflow checks repository secrets, Python advisories, static findings and the Python dependency inventory. Hosted execution and Dependabot have not been verified. See [security design](docs/security.md) for scope and limitations. Browser binaries and test-only JavaScript require separate review.
+The security workflow scans Git history and the tracked snapshot for secrets, audits locked Python dependencies, runs Bandit, and validates the CycloneDX SBOM. Hosted checks passed during release preparation. See [security design](docs/security.md) for scope and limitations.
 
-Do not include credentials or private data in an issue. For a suspected vulnerability, contact the repository owner privately and include a concise reproduction that uses synthetic data. The project is an early development foundation; no supported release or response-time commitment is established.
+Do not include credentials, callback URLs, or private data in an issue. For a suspected vulnerability, contact the repository owner through an available private channel with a concise synthetic reproduction. GitHub private vulnerability reporting is currently disabled.
+
+Version 1.0.0 is a portfolio release. No response-time or production-support commitment is established. Browser binaries and test-only JavaScript require separate review.

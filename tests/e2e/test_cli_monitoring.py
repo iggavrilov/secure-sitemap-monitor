@@ -228,7 +228,7 @@ def test_cli_selection_order_unknown_config_errors_and_subprocess_smoke(
         timeout=10,
     )
     assert process.returncode == 0
-    assert "secure-sitemap-monitor 0.1.0.dev0" in process.stdout
+    assert "secure-sitemap-monitor 1.0.0" in process.stdout
 
 
 @pytest.mark.parametrize(

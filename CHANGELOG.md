@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+- First stable portfolio release of the Python sitemap monitor and CLI.
+- Includes bounded HTTPS traversal, freshness analysis, console/JSON/HTML reports and an offline demo.
+- Includes an optional signed Slack adapter with replay, rate, queue and callback controls.
+- Verifies Windows and Ubuntu regression, six Playwright matrix cells, security gates, performance and a five-minute soak.
+- Stabilizes the loopback Slack concurrency fixture and adds a 50-run Linux stability workflow.
+- NET-08 remains partial because in-flight operating-system DNS calls cannot be forcibly cancelled.
+
 ## 0.1.0.dev0
 
 - Added the manual performance and soak workflow, evidence gates and final CI report. Corrected time-dependent performance fixtures.

@@ -8,18 +8,17 @@ Sitemaps can contain nested indexes, stale or missing timestamps, duplicate URLs
 
 ## Quality engineering highlights
 
-Locally verified Windows results are summarized below. Test selections overlap and browser runs repeat the same cases.
+The accepted hosted verification covered Windows Server 2025 and Ubuntu 24.04 with Python 3.11. Test selections overlap and browser runs repeat the same cases.
 
-| Evidence | Local result |
+| Evidence | Verified result |
 | --- | --- |
-| Test inventory | 431 unique cases; 412 default regression passed |
-| Coverage | 95.62% combined branch-aware; all 28 production modules at or above 90% |
-| Browser automation | Chromium, Firefox and WebKit each passed 13 cases |
+| Regression | 399 non-browser cases passed on each platform across four CI runs |
+| Coverage | 95.67% Ubuntu and 95.62% Windows combined branch-aware; all 28 modules met 90% |
+| Browser automation | 13 cases per Chromium, Firefox and WebKit cell on both platforms |
 | Extended testing | 18 performance/stress cases and one five-minute soak passed |
-| Dependency audits | PyPI and OSV reported zero known vulnerabilities across 86 locked Python packages |
-| Secret scanning | Gitleaks reported zero findings in intended, staged, history and tracked scopes |
+| Security | Gitleaks, PyPI/OSV audits, Bandit gates and SBOM validation passed |
 
-The [final CI report](docs/ci/phase06-final-ci-report.md) records evidence and limitations. Gate tests are included in the regression inventory.
+See [GitHub Actions](https://github.com/iggavrilov/secure-sitemap-monitor/actions) for hosted results. The [CI report](docs/ci/phase06-final-ci-report.md) records earlier local evidence. Automated checks do not establish complete security or accessibility conformance.
 
 ## Dashboard preview
 
@@ -56,7 +55,7 @@ py -3.11 -m venv .venv
 python -m pip install -e .
 ```
 
-Portable shell equivalent, not yet verified on Linux
+Ubuntu shell
 
 ```bash
 python3.11 -m venv .venv
@@ -82,6 +81,8 @@ secure-sitemap-monitor demo --format json --output reports/demo/report.json
 ```
 
 The demo intentionally returns exit code 1 because its synthetic targets include failures. Output files are protected from overwrite unless `--force` is supplied. Validation returns 0 when valid. CLI usage errors return 2, operational failures 3 and interruption 130. No Slack credentials are needed.
+
+To monitor a real sitemap, edit a copy of [config/example.toml](config/example.toml) with an HTTPS sitemap you are authorized to access, then run `secure-sitemap-monitor validate-config --config PATH` and `secure-sitemap-monitor run --config PATH --format json`. Network access occurs during `run`. Use `demo` for offline examples.
 
 ## Automated testing
 
@@ -120,7 +121,7 @@ The default selection excludes performance, stress and soak. Browser tests use l
 | [Performance](.github/workflows/performance.yml) | Manual bounded performance/stress, soak or combined profiles. |
 | [Dependabot](.github/dependabot.yml) | Weekly dependency update configuration, with manual lock maintenance. |
 
-Workflows retain named evidence artifacts for 14 days. GitHub-hosted workflows, Linux and Dependabot execution remain NOT RUN. Configuration and local static validation do not establish hosted success.
+Hosted Windows and Ubuntu quality and browser jobs, security checks, and the manual performance and soak profiles passed during Phase 08.4. Workflows retain named evidence artifacts for 14 days. Dependabot update proposals require review and lock regeneration.
 
 ## Security engineering
 
@@ -130,7 +131,7 @@ The local Bandit scan had zero gated findings and ten reviewed low-severity obse
 
 ## Performance and reliability
 
-The local performance/stress profile passed in 47.87 seconds. A controlled five-minute soak completed 600 signed requests, 600 jobs and 600 local HTTPS callbacks. ACK p95 was 38.00 ms and queue depth after drain was zero. The [final CI report](docs/ci/phase06-final-ci-report.md) records the latest local profile. These observations describe synthetic local workloads and do not establish production capacity or an SLA. Process RSS and OS handle measurements were unavailable.
+The hosted Windows performance/stress profile passed in 28.985 seconds. A controlled five-minute soak completed 600 signed requests, 600 jobs and 600 local HTTPS callbacks. Hosted ACK p95 was 9.5384 ms and queue depth after drain was zero. The [final CI report](docs/ci/phase06-final-ci-report.md) records earlier local profiles. These observations describe synthetic local workloads and do not establish production capacity or an SLA. Process RSS and OS handle measurements were unavailable.
 
 ## Repository structure
 
@@ -159,7 +160,7 @@ CONTRIBUTING.md           Development guidance
 
 ## Known limitations and project status
 
-NET-08 remains PARTIAL. Python cannot forcibly cancel an in-flight OS resolver call, and occupied resolver slots may remain unavailable until calls return. Parallel isolation, native Safari and manual assistive-technology verification remain open. Linux, hosted GitHub Actions and Dependabot execution are unverified. Process-level RSS/handle profiling is unavailable. No production deployment has been performed.
+NET-08 remains PARTIAL. Python cannot forcibly cancel an in-flight OS resolver call, and occupied resolver slots may remain unavailable until calls return. Parallel isolation, native Safari and manual assistive-technology verification remain open. Hosted Windows and Ubuntu CI passed. Dependabot proposals require manual review. Process-level RSS/handle profiling is unavailable. No production deployment has been performed.
 
 This is an independent portfolio implementation with no UFC affiliation or endorsement. The owner has declared that they hold the necessary publication and licensing rights. This is an owner declaration, not an independent legal determination. The owner has accepted NET-08 for demonstration and portfolio use only. Production deployment is not authorized. Other residual risks remain open.
 

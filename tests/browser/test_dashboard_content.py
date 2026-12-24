@@ -45,7 +45,7 @@ def test_demo_report_summary_table_and_json_agree(
             "SYNTHETIC DEMONSTRATION DATA — not live monitoring", exact=True
         ).inner_text()
     )
-    assert "Version 0.1.0.dev0" in page.locator("header.hero").inner_text()
+    assert "Version 1.0.0" in page.locator("header.hero").inner_text()
     assert "Schema 1.0" in page.locator("header.hero").inner_text()
     assert "Duration 0.010s" in page.locator("header.hero").inner_text()
     for key, value in expected.items():

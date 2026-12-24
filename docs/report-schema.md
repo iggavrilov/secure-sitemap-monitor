@@ -24,7 +24,7 @@ Sensitive query and fragment values are removed from URL-like report text. Raw r
 
 ```json
 {
-  "application_version": "0.1.0.dev0",
+  "application_version": "1.0.0",
   "demonstration": true,
   "duration_seconds": 0.01,
   "generated_at": "2025-01-02T12:00:00Z",
