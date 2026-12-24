@@ -63,6 +63,7 @@ def test_barrier_synchronized_identical_requests_enqueue_and_deliver_once() -> N
         return _post(server.url, body)[1]["text"]
 
     try:
+        assert server.server.request_queue_size >= count
         with ThreadPoolExecutor(max_workers=count) as executor:
             results = list(executor.map(send, range(count)))
         accepted = sum(

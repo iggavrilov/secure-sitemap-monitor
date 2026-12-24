@@ -12,6 +12,8 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 
 class _ThreadingWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
+    # Accept the largest synchronized client burst used by the Slack tests.
+    request_queue_size = 16
     daemon_threads = True
     block_on_close = True
     allow_reuse_address = False

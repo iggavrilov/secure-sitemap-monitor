@@ -35,6 +35,19 @@ def worker(backlog: str) -> None:
 
     import pytest
 
+    if backlog == "plain":
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            result = pytest.main(["-q", "--tb=short", NODE])
+        text = output.getvalue()
+        kinds = [
+            kind
+            for kind in ("ConnectionResetError", "TimeoutError", "URLError", "AssertionError")
+            if kind in text
+        ]
+        print(json.dumps({"exit_code": int(result), "failure_kinds": kinds if result else []}))
+        return
+
     # Match pytest's package name when tests has no __init__.py.
     sys.path.insert(0, str(Path("tests").resolve()))
     from integration import slack_server, test_slack_http
@@ -115,7 +128,7 @@ def main() -> int:
     modes = (
         [("default", 5), ("direct", 5), ("64", 5)]
         if args.profile == "diagnose"
-        else [("default", 50)]
+        else [("plain", 50)]
     )
     report: dict[str, object] = {"profile": args.profile, "trials": []}
     trials: list[dict[str, object]] = []
