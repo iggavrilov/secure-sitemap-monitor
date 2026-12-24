@@ -1,0 +1,221 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality gates (${{ matrix.os }}, Python 3.11)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-2025
+          - os: ubuntu
+            runner: ubuntu-24.04
+    steps:
+      - name: Check out repository without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11 and cache locked pip dependencies
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+
+      - name: Install exact development lock and local project
+        id: install
+        shell: bash
+        run: |
+          python -m pip install --requirement requirements-dev.lock
+          python -m pip install --no-deps --no-build-isolation --editable .
+
+      - name: Verify dependency lock and installed metadata
+        id: lock
+        shell: bash
+        run: |
+          python -m tools.quality_gate lock
+          python -m pip check
+
+      - name: Ruff lint
+        id: ruff
+        run: python -m ruff check .
+
+      - name: Ruff format check
+        id: format
+        run: python -m ruff format --check .
+
+      - name: Strict mypy
+        id: mypy
+        run: python -m mypy src
+
+      - name: Non-browser regression and branch-aware coverage
+        id: pytest
+        shell: bash
+        run: >-
+          python -m pytest -q -o junit_family=legacy
+          -m "not browser and not performance and not stress and not soak"
+          --cov=secure_sitemap_monitor --cov-branch --cov-fail-under=90
+          --cov-report=term-missing
+          --cov-report=xml:reports/ci/coverage.xml
+          --cov-report=json:reports/ci/coverage.json
+          --junitxml=reports/ci/junit.xml
+
+      - name: Enforce 90 percent coverage for overall package and every production module
+        id: coverage
+        run: python -m tools.quality_gate coverage --report reports/ci/coverage.json
+
+      - name: Build source distribution and wheel
+        id: build
+        run: python -m build --sdist --wheel --no-isolation
+
+      - name: Run installed CLI smoke checks and offline demonstration
+        id: cli
+        run: python -m tools.quality_gate cli-smoke --output-dir reports/ci
+
+      - name: Write evidence-based job summary
+        id: summary
+        if: always()
+        env:
+          INSTALL_RESULT: ${{ steps.install.outcome }}
+          LOCK_RESULT: ${{ steps.lock.outcome }}
+          RUFF_RESULT: ${{ steps.ruff.outcome }}
+          FORMAT_RESULT: ${{ steps.format.outcome }}
+          MYPY_RESULT: ${{ steps.mypy.outcome }}
+          PYTEST_RESULT: ${{ steps.pytest.outcome }}
+          COVERAGE_RESULT: ${{ steps.coverage.outcome }}
+          BUILD_RESULT: ${{ steps.build.outcome }}
+          CLI_RESULT: ${{ steps.cli.outcome }}
+        shell: bash
+        run: |
+          python -m tools.quality_gate summary \
+            --junit reports/ci/junit.xml \
+            --coverage reports/ci/coverage.json \
+            --coverage-xml reports/ci/coverage.xml \
+            --dist-dir dist \
+            --check "Dependency install=$INSTALL_RESULT" \
+            --check "Dependency lock and pip check=$LOCK_RESULT" \
+            --check "Ruff lint=$RUFF_RESULT" \
+            --check "Ruff formatting=$FORMAT_RESULT" \
+            --check "Strict mypy=$MYPY_RESULT" \
+            --check "Non-browser pytest=$PYTEST_RESULT" \
+            --check "Coverage gate=$COVERAGE_RESULT" \
+            --check "Build=$BUILD_RESULT" \
+            --check "CLI smoke=$CLI_RESULT"
+
+      - name: Collect test, coverage, summary, and package artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-quality-${{ matrix.os }}-py311
+          path: |
+            reports/ci/junit.xml
+            reports/ci/coverage.xml
+            reports/ci/coverage.json
+            reports/ci/quality-gate-summary.md
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: warn
+          retention-days: 14
+
+  browser:
+    name: Playwright (${{ matrix.os }}, ${{ matrix.browser }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-2025
+            browser: chromium
+          - os: windows
+            runner: windows-2025
+            browser: firefox
+          - os: windows
+            runner: windows-2025
+            browser: webkit
+          - os: ubuntu
+            runner: ubuntu-24.04
+            browser: chromium
+          - os: ubuntu
+            runner: ubuntu-24.04
+            browser: firefox
+          - os: ubuntu
+            runner: ubuntu-24.04
+            browser: webkit
+    steps:
+      - name: Check out repository without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11 and cache locked pip dependencies
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+
+      - name: Install exact development lock and local project
+        shell: bash
+        run: |
+          python -m pip install --requirement requirements-dev.lock
+          python -m pip install --no-deps --no-build-isolation --editable .
+          python -m pip check
+          python -m tools.quality_gate lock
+
+      - name: Install selected official Playwright browser and Ubuntu system dependencies
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+          MATRIX_OS: ${{ matrix.os }}
+        run: |
+          if [[ "$MATRIX_OS" == "ubuntu" ]]; then
+            python -m playwright install-deps "$BROWSER"
+          fi
+          python -m playwright install "$BROWSER"
+
+      - name: Run all production dashboard browser cases
+        id: browser_tests
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+          MATRIX_OS: ${{ matrix.os }}
+        run: |
+          mkdir -p reports/browser
+          python -m pytest -q -o junit_family=legacy -m browser tests/browser \
+            --browser "$BROWSER" \
+            --screenshot only-on-failure \
+            --tracing retain-on-failure \
+            --output reports/browser/failure-artifacts \
+            --junitxml "reports/browser/${MATRIX_OS}-${BROWSER}-junit.xml"
+
+      - name: Collect browser results, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-browser-${{ matrix.os }}-${{ matrix.browser }}-py311
+          path: |
+            reports/browser/*-junit.xml
+            reports/browser/screenshots/*.png
+            reports/browser/failure-artifacts/
+          if-no-files-found: warn
+          retention-days: 14

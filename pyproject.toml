@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secure-sitemap-monitor"
+version = "0.1.0.dev0"
+description = "An independently authored, configurable sitemap monitoring portfolio project."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["urllib3>=2.2,<3", "defusedxml>=0.7.1,<0.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-cov>=5,<7", "ruff>=0.9,<1", "mypy>=1.13,<2", "types-defusedxml>=0.7,<1", "pip-audit>=2.7,<3", "build>=1.2,<2", "trustme>=1.2.1,<2", "bandit>=1.9.4,<2", "cyclonedx-bom>=9.0.2,<10"]
+slack = ["Flask>=3.1,<4"]
+browser = ["playwright==1.66.1", "pytest-playwright==0.10.0", "pytest-base-url==2.1.0"]
+
+[project.scripts]
+secure-sitemap-monitor = "secure_sitemap_monitor.cli:main"
+sitemap-monitor = "secure_sitemap_monitor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers -m 'not performance and not stress and not soak'"
+markers = [
+    "unit: deterministic tests without real sockets",
+    "integration: controlled component integration tests",
+    "security: security-policy and failure-path tests",
+    "network_local: tests permitted to use loopback sockets only",
+    "e2e: in-process end-to-end monitoring scenarios with controlled local dependencies",
+    "browser: real-browser dashboard verification using local synthetic reports",
+    "performance: bounded local performance measurements; run explicitly",
+    "stress: configured-boundary and saturation tests; run explicitly",
+    "soak: bounded multi-minute local reliability profile; run explicitly",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["secure_sitemap_monitor"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"

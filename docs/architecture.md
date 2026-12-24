@@ -1,0 +1,35 @@
+# Architecture
+
+## Current foundation
+
+The CLI loads TOML, validates a typed configuration model, and exits without network access. `config.py` owns parsing and validation; `models.py` contains immutable value models; `cli.py` owns command-line behavior. `url_policy.py` performs syntactic checks and validates every DNS answer. `http_client.py` uses urllib3 with a custom HTTPS connection that connects to a validated literal address while retaining the hostname for TLS SNI and certificate checks.
+
+## CLI orchestration and reports
+
+`run` loads and validates TOML, selects configured targets, and invokes the monitor sequentially. The run shares one request budget and monotonic deadline across targets; the engine also applies each target's local limits. Results are transformed into a versioned report model, then rendered as console text, JSON, or a standalone HTML dashboard. File output is written through a same-directory temporary file and refuses replacement unless `--force` is supplied. `demo` uses a deterministic in-memory transport and the same engine/report path without making network requests.
+
+The CLI remains the primary interface. The optional `slack` package extra provides a Flask app factory that authenticates Slack requests before queuing bounded work. Core monitoring and CLI startup do not depend on Flask, Slack, or ngrok. The Flask factory shares `execution.py` with the CLI so both use the same run-wide request and time budgets.
+
+## Optional Slack adapter
+
+`slack/app.py` contains a WSGI app factory, endpoint validation and background job wiring. Signature verification uses the raw body; authorization, strict command parsing, replay prevention, rate limits and bounded job submission happen before work is accepted. `jobs.py` owns fixed workers and a bounded queue. `delivery.py` validates the exact standard Slack response host, classifies DNS results, pins the connection address, preserves TLS hostname verification and makes one bounded POST without redirects or proxy use. See [Slack integration](slack-integration.md) for environment settings and deployment constraints.
+
+## Sitemap engine
+
+`sitemap.py` uses defusedxml for the standard sitemap namespace only, supporting `urlset` and `sitemapindex`. It does not fetch schemas. Extension-namespace elements are ignored; unknown elements in the standard namespace fail validation. `monitor.py` walks indexes iteratively in bounded batches, deduplicates sitemap references, detects cycles through a visited set, and returns deterministic results in document order. Page URLs are counted but never fetched. Same-origin child sitemap traversal is the default; additional HTTPS origins require an explicit allowlist.
+
+The shared request guard counts every HTTP attempt, including transport retries and redirect hops. Traversal batches are limited by global workers, with per-host semaphores. Document count, depth, pending queue, request count, per-response bytes, aggregate bytes, and run deadline are bounded. Timestamp metadata on index entries does not substitute for page-entry timestamps. Date-only values mean UTC midnight at date precision; timezone-naive date-times are invalid; values more than five minutes in the future are `FUTURE_LASTMOD`. Any missing, invalid, or future page timestamp prevents a fully healthy status. Otherwise any stale entry makes a target stale, and only a complete all-fresh set is fresh.
+
+## Security boundaries
+
+URL syntax checks, DNS answer classification, and pinned-address connection attempts are implemented. The custom connection avoids a DNS check/use gap by connecting to literal validated addresses, and urllib3 retains TLS hostname verification. Proxy use is absent because the client does not consult environment proxies. Only identity encoding is accepted; redirects are manually followed with URL and DNS policy rechecked. XML parsing, traversal, monitoring concurrency, and request budgets are implemented. Phase 05.1 now verifies the HTTP path with controlled IPv4 and IPv6 loopback TLS sockets, synthetic CA trust and an external-network guard. The test-only local policy is injected into test fixtures and is not exposed to production configuration.
+
+DNS is performed by at most four fixed daemon workers so a blocked OS resolver cannot block the request caller or create an unbounded number of threads. Python cannot cancel an in-flight `getaddrinfo`; timed-out workers may remain occupied until the OS call returns. New resolution attempts fail closed when all slots are in use. See the [Phase 05.1 report](qa/phase05-01-http-tls-integration.md) for evidence and the NET-08 limitation.
+
+Phase 05.2 E2E coverage invokes the production CLI path in-process with an injected `SecureHTTPClient` resolver and a URL policy limited to the synthetic test hostname and ephemeral port. The production execution wrapper, monitor, pinned transport, parser, report model and renderers remain active. The test server routes synthetic XML by request path and records received requests and active handlers independently. See the [Phase 05.2 report](qa/phase05-02-end-to-end-monitoring.md).
+
+Phase 05.3 browser tests use the production `create_demo_report`, `build_report`, `render_html` and `render_json` functions to create deterministic local artifacts. A small `DashboardPage` object exposes stable semantic locators; browser fixtures capture console, page, navigation and request events and abort page-originated HTTP(S) requests. axe-core is loaded only by a test through `page.add_script_tag`; production dashboard output stays script-free. Playwright output, screenshots, traces and generated reports are confined to ignored `reports/browser/`. Browser tests are optional development dependencies and are not imported by the runtime CLI. See the [Phase 05.3 report](qa/phase05-03-playwright-dashboard.md).
+
+Phase 05.4 runs the production Flask app through a threaded loopback WSGI server and signed HTTP clients. A signed accepted request invokes `run_targets`, the production monitor, pinned HTTPS transport, XML parser, report builder and Slack formatter. A separate loopback TLS server receives actual callback POSTs. Test-only dependency injection supplies the synthetic CA, exact loopback resolver and callback validator/pool; production policy is unchanged. The fixed worker pool bounds active Slack jobs, with each monitoring run applying its own configured budgets. See the [Phase 05.4 report](qa/phase05-04-slack-integration.md).
+
+Phase 05.5 exercised the existing resolver saturation policy with four barrier-controlled stalled resolvers. Additional lookups failed closed without creating workers; after the synthetic calls returned, slots were reused and a local monitor plus local TLS callback succeeded. The soak also verified the bounded Slack worker/queue and replay-cache behavior over 600 signed requests. The resolver architecture is unchanged: synthetic return/recovery does not establish cancellation or recovery from a permanently stuck operating-system resolver call. NET-08 remains partial. See the [Phase 05.5 report](qa/phase05-05-performance-reliability.md).
