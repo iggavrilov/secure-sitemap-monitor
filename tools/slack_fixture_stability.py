@@ -35,7 +35,9 @@ def worker(backlog: str) -> None:
 
     import pytest
 
-    from tests.integration import slack_server, test_slack_http
+    # Match pytest's package name when tests has no __init__.py.
+    sys.path.insert(0, str(Path("tests").resolve()))
+    from integration import slack_server, test_slack_http
 
     events: list[str] = []
     server_class = slack_server._ThreadingWSGIServer
