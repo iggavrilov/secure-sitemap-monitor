@@ -42,7 +42,13 @@ def worker(backlog: str) -> None:
     text = output.getvalue()
     kinds = [
         kind
-        for kind in ("ConnectionResetError", "TimeoutError", "URLError", "AssertionError")
+        for kind in (
+            "ConnectionResetError",
+            "TimeoutError",
+            "URLError",
+            "AssertionError",
+            "BrokenPipeError",
+        )
         if kind in text
     ]
     print(
@@ -66,7 +72,11 @@ def main() -> int:
         return 0
     if not args.profile:
         parser.error("--profile is required")
-    modes = [("default", 10), ("16", 10)] if args.profile == "diagnose" else [("default", 50)]
+    modes = (
+        [("default", 10), ("16", 10), ("64", 10)]
+        if args.profile == "diagnose"
+        else [("default", 50)]
+    )
     report: dict[str, object] = {"profile": args.profile, "trials": []}
     trials: list[dict[str, object]] = []
     for mode, repetitions in modes:
@@ -86,6 +96,11 @@ def main() -> int:
             }
             trials.append(result)
     report["trials"] = trials
+    report["kernel"] = {}
+    for name in ("somaxconn", "tcp_abort_on_overflow"):
+        path = Path("/proc/sys/net/core" if name == "somaxconn" else "/proc/sys/net/ipv4") / name
+        if path.exists():
+            report["kernel"][name] = path.read_text().strip()
     report["failures"] = sum(bool(trial["exit_code"]) for trial in trials)
     destination = Path("reports/stability")
     destination.mkdir(parents=True, exist_ok=True)
