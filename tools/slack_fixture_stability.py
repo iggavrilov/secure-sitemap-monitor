@@ -30,12 +30,48 @@ def counters() -> dict[str, int]:
 
 
 def worker(backlog: str) -> None:
+    import urllib.request
+    from collections import Counter
+
     import pytest
 
-    from tests.integration import slack_server
+    from tests.integration import slack_server, test_slack_http
 
-    if backlog != "default":
-        slack_server._ThreadingWSGIServer.request_queue_size = int(backlog)
+    events: list[str] = []
+    server_class = slack_server._ThreadingWSGIServer
+    handler_class = slack_server._QuietRequestHandler
+    original_accept = server_class.get_request
+    original_handle = handler_class.handle
+    original_open = test_slack_http.urlopen
+
+    def accept(server):
+        result = original_accept(server)
+        events.append("accepted")
+        return result
+
+    def handle(handler):
+        events.append("handler_started")
+        try:
+            return original_handle(handler)
+        except Exception as error:
+            events.append("server_" + type(error).__name__)
+            raise
+
+    def open_request(*args, **kwargs):
+        try:
+            return original_open(*args, **kwargs)
+        except Exception as error:
+            events.append("client_" + type(error).__name__)
+            raise
+
+    server_class.get_request = accept
+    handler_class.handle = handle
+    test_slack_http.urlopen = open_request
+    proxy_bypass = urllib.request.proxy_bypass("127.0.0.1")
+    if backlog == "direct":
+        urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler({})))
+    elif backlog != "default":
+        server_class.request_queue_size = int(backlog)
     output = io.StringIO()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         result = pytest.main(["-q", "--tb=short", NODE])
@@ -57,6 +93,8 @@ def worker(backlog: str) -> None:
                 "exit_code": int(result),
                 "backlog": slack_server._ThreadingWSGIServer.request_queue_size,
                 "failure_kinds": kinds if result else [],
+                "events": dict(Counter(events)),
+                "loopback_proxy_bypass": proxy_bypass,
             }
         )
     )
@@ -73,7 +111,7 @@ def main() -> int:
     if not args.profile:
         parser.error("--profile is required")
     modes = (
-        [("default", 10), ("16", 10), ("64", 10)]
+        [("default", 5), ("direct", 5), ("64", 5)]
         if args.profile == "diagnose"
         else [("default", 50)]
     )
